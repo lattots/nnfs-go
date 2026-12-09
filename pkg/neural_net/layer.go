@@ -17,19 +17,17 @@ func (l *layer) forward(input *mat.Mat[float32]) (*mat.Mat[float32], error) {
 	if err != nil {
 		return nil, fmt.Errorf("error calculating layer input: %w", err)
 	}
-	err = addBias(layerInput, l.biases)
-	if err != nil {
-		return nil, fmt.Errorf("error adding bias: %w", err)
-	}
 
-	layerActivations, err := mat.Zeros[float32](layerInput.M, layerInput.N)
+	layerBias := addBias(layerInput, l.biases)
+
+	layerActivations, err := mat.Zeros[float32](layerBias.M, layerBias.N)
 	if err != nil {
 		return nil, fmt.Errorf("error creating layer activations matrix: %w", err)
 	}
 
 	activationFunction := getActivationFunc(l.activationType)
 
-	layerActivations = mat.Map(layerInput, activationFunction)
+	layerActivations = mat.Map(layerBias, activationFunction)
 
 	return layerActivations, nil
 }
@@ -88,10 +86,7 @@ func (l *layer) forwardPreActivation(input *mat.Mat[float32]) (*mat.Mat[float32]
 
 	// z = z + bias
 	// The addBias function broadcasts the bias vector to each row of the matrix z.
-	err = addBias(z, l.biases)
-	if err != nil {
-		return nil, fmt.Errorf("error adding bias: %w", err)
-	}
+	z = addBias(z, l.biases)
 
 	return z, nil
 }

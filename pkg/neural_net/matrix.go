@@ -1,7 +1,6 @@
 package neuralnet
 
 import (
-	"fmt"
 	"math"
 	"math/rand"
 
@@ -60,12 +59,6 @@ const (
 	He
 )
 
-func addBias(m, b *mat.Mat[float32]) error {
-	if !b.IsVector() {
-		return fmt.Errorf("bias must be a vector")
-	}
-
-	m = mat.AddRowVector(m, b)
-
-	return nil
+func addBias(m, b *mat.Mat[float32]) *mat.Mat[float32] {
+	return mat.AddRowVector(m, b)
 }
