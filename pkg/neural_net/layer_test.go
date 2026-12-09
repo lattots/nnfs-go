@@ -1,6 +1,7 @@
 package neuralnet
 
 import (
+	"math/rand"
 	"testing"
 )
 
@@ -18,10 +19,12 @@ func TestNewRandomLayer(t *testing.T) {
 		InitType:       initType,
 	}
 
-	l := newRandomLayer(conf, 1)
-	if l == nil {
-		t.Fatal("failed to create random layer")
+	r := rand.New(rand.NewSource(1))
+	l, err := newRandomLayer(conf, r)
+	if err != nil {
+		t.Fatal(err)
 	}
+
 	if l.weights.M != inputSize {
 		t.Errorf("invalid number of weights per neuron: %d != %d\nweights matrix:\n%s", l.weights.M, inputSize, l.weights.String())
 	}
@@ -47,17 +50,18 @@ func TestSigmoidPass(t *testing.T) {
 		InitType:       initType,
 	}
 
-	l := newRandomLayer(conf, 1)
-	if l == nil {
-		t.Fatal("failed to create random layer")
+	r := rand.New(rand.NewSource(1))
+	l, err := newRandomLayer(conf, r)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	input, err := randomMatrix(1, inputSize, initType, 1)
 	if err != nil {
 		t.Error(err)
 	}
-	r, err := l.forward(input)
-	if r == nil || err != nil {
+	res, err := l.forward(input)
+	if res == nil || err != nil {
 		t.Error("failed to do sigmoid forward pass:", err)
 	}
 }

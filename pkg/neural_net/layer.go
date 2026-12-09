@@ -2,6 +2,7 @@ package neuralnet
 
 import (
 	"fmt"
+	"math/rand"
 
 	"github.com/lattots/gonum/mat"
 )
@@ -32,39 +33,35 @@ func (l *layer) forward(input *mat.Mat[float32]) (*mat.Mat[float32], error) {
 	return layerActivations, nil
 }
 
-func newLayer(weights, biases *mat.Mat[float32], activationType activationFunctionType) *layer {
+func newLayer(weights, biases *mat.Mat[float32], activationType activationFunctionType) (*layer, error) {
 	if weights == nil || biases == nil {
-		fmt.Println("weights or biases are nil")
-		return nil
+		return nil, fmt.Errorf("weights or biases are nil")
 	}
 	if weights.M == 0 || weights.N == 0 || biases.M == 0 || biases.N == 0 {
-		fmt.Println("weights or biases have zero dimensions")
-		return nil
+		return nil, fmt.Errorf("weights or biases have zero dimensions")
 	}
 	if weights.N != biases.N {
-		fmt.Println("N of weights is not equal to N of biases")
-		return nil
+		return nil, fmt.Errorf("N of weights is not equal to N of biases")
 	}
 	if biases.M != 1 {
-		fmt.Println("there is more than one set of biases")
-		return nil
+		return nil, fmt.Errorf("there is more than one set of biases")
 	}
 
 	return &layer{
 		weights:        weights,
 		biases:         biases,
 		activationType: activationType,
-	}
+	}, nil
 }
 
-func newRandomLayer(config *LayerConfig, seed int) *layer {
-	weights, err := randomMatrix(config.InputSize, config.NeuronCount, config.InitType, seed)
+func newRandomLayer(config *LayerConfig, r *rand.Rand) (*layer, error) {
+	weights, err := randomMatrix(config.InputSize, config.NeuronCount, config.InitType, r.Int())
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	biases, err := randomMatrix(1, config.NeuronCount, config.InitType, seed)
+	biases, err := mat.Zeros[float32](1, config.NeuronCount)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	return newLayer(weights, biases, config.ActivationType)
 }

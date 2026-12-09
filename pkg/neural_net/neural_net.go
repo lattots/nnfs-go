@@ -2,6 +2,7 @@ package neuralnet
 
 import (
 	"fmt"
+	"math/rand"
 	"time"
 
 	"github.com/lattots/gonum/mat"
@@ -39,13 +40,20 @@ type Config struct {
 }
 
 func (n *Net) initRandom(seed int) error {
+	// Single random source for all layers.
+	r := rand.New(rand.NewSource(int64(seed)))
+
 	n.layers = make([]*layer, len(n.config.LayerConfigs))
 
+	var err error
 	for i := 0; i < len(n.config.LayerConfigs); i++ {
 		if n.config.LayerConfigs[i].InputSize == 0 {
 			n.config.LayerConfigs[i].InputSize = n.config.LayerConfigs[i-1].NeuronCount
 		}
-		n.layers[i] = newRandomLayer(n.config.LayerConfigs[i], seed)
+		n.layers[i], err = newRandomLayer(n.config.LayerConfigs[i], r)
+		if err != nil {
+			return err
+		}
 	}
 
 	return nil
