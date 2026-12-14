@@ -54,7 +54,7 @@ func TestSigmoidPass(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	input, err := randomMatrix(1, inputSize, initType, 1)
+	input, err := randomMatrix(1, inputSize, initType, r)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/lattots/gonum/mat"
@@ -16,7 +17,7 @@ import (
 func TestGradientCheck(t *testing.T) {
 	const (
 		inputSize = 3
-		batchSize = 4
+		batchSize = 8
 	)
 
 	oneHot := func(r *rand.Rand, m, n int) *mat.Mat[float32] { return randOneHot(r, m, n) }
@@ -72,7 +73,7 @@ func TestGradientCheck(t *testing.T) {
 			layers: []LayerConfig{
 				{InputSize: inputSize, NeuronCount: 5, Activation: ReLUActivation{}, InitType: He},
 				{NeuronCount: 4, Activation: ReLUActivation{}, InitType: He},
-				{NeuronCount: 2, Activation: ReLUActivation{}, InitType: He},
+				{NeuronCount: 3, Activation: ReLUActivation{}, InitType: He},
 			},
 			loss:   testMSE{},
 			target: uniform,
@@ -95,11 +96,26 @@ func TestGradientCheck(t *testing.T) {
 			y := tc.target(r, batchSize, tc.layers[len(tc.layers)-1].NeuronCount)
 
 			wGrads, bGrads := analyticGradients(t, net, x, y)
-			lossFn := func() float64 { return lossAt(t, net, x, y) }
+			probe := func() (float64, []bool) { return probeNet(t, net, x, y) }
 
+			var st checkStats
 			for i, l := range net.layers {
-				checkParams(t, fmt.Sprintf("layer %d weights", i), l.weights, wGrads[i], lossFn)
-				checkParams(t, fmt.Sprintf("layer %d biases", i), l.biases, bGrads[i], lossFn)
+				var ls checkStats
+				ls.add(checkParams(t, fmt.Sprintf("layer %d weights", i), l.weights, wGrads[i], probe))
+				ls.add(checkParams(t, fmt.Sprintf("layer %d biases", i), l.biases, bGrads[i], probe))
+				// A layer whose verified gradients are all zero (all its ReLUs dead) was not tested.
+				if ls.nonzero == 0 {
+					t.Errorf("layer %d: no non-zero gradient was verified (dead ReLUs?); change the seed or inputs", i)
+				}
+				st.add(ls)
+			}
+
+			// Guards against a check that passes without testing anything.
+			if st.excused > 0 {
+				t.Logf("%d of %d parameters excused because their nudge crossed a ReLU kink", st.excused, st.total)
+			}
+			if st.excused*4 > st.total {
+				t.Errorf("%d of %d parameters excused near ReLU kinks; the check covers too little, change the seed or inputs", st.excused, st.total)
 			}
 		})
 	}
@@ -153,39 +169,88 @@ func lossAt(t *testing.T, n *Net, x, y *mat.Mat[float32]) float64 {
 	return float64(v)
 }
 
+// probeNet runs a forward pass and returns the batch-mean loss together with the ReLU
+// activation pattern: for every pre-activation feeding a ReLU, whether it is positive.
+// If a nudge changes the pattern, the nudge crossed ReLU's kink at 0.
+func probeNet(t *testing.T, n *Net, x, y *mat.Mat[float32]) (float64, []bool) {
+	t.Helper()
+	zs, as, err := n.forward(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := n.config.Loss.Value(as[len(as)-1], y)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pattern []bool
+	for i, l := range n.layers {
+		if _, ok := l.activation.(ReLUActivation); !ok {
+			continue
+		}
+		for _, z := range zs[i].Data {
+			pattern = append(pattern, z > 0)
+		}
+	}
+	return float64(v), pattern
+}
+
+// checkStats counts what checkParams actually verified.
+type checkStats struct {
+	total   int // parameters looked at
+	excused int // mismatches excused because the nudge crossed a ReLU kink
+	nonzero int // parameters with a non-negligible gradient that were verified
+}
+
+func (s *checkStats) add(o checkStats) {
+	s.total += o.total
+	s.excused += o.excused
+	s.nonzero += o.nonzero
+}
+
 // checkParams nudges each element of p by ±eps, measures the loss change with a central
 // difference, and compares that with the analytic gradient in grad.
-func checkParams(t *testing.T, name string, p, grad *mat.Mat[float32], loss func() float64) {
+//
+// ReLU has a kink at 0: its slope jumps from 0 to 1. If a pre-activation lies within the
+// nudge's reach of 0, the +eps and −eps probes land on different sides of the kink, and the
+// central difference averages two different slopes. Backprop is right there, but the
+// measurement is not. A mismatch is therefore excused when the nudge changed the ReLU
+// activation pattern. Parameters whose nudge stays on one side must always match.
+func checkParams(t *testing.T, name string, p, grad *mat.Mat[float32], probe func() (float64, []bool)) checkStats {
 	t.Helper()
-	// float32 arithmetic limits how small eps can be: below ~1e-3 rounding noise in the
-	// loss dominates the difference. 1e-2 keeps the central-difference error around 1e-4.
+	// eps trades two errors. Larger eps makes the nudge cross ReLU kinks more often (see above).
+	// Smaller eps amplifies float32 rounding noise in the loss, which is divided by 2·eps.
+	// 1e-3 keeps both well below the tolerances.
 	const (
-		eps    = 1e-2
+		eps    = 1e-3
 		absTol = 1e-3
 		relTol = 2e-2
 	)
 
-	var largest float64
+	_, basePattern := probe()
+
+	st := checkStats{total: len(p.Data)}
 	for k := range p.Data {
 		orig := p.Data[k]
 		p.Data[k] = orig + eps
-		plus := loss()
+		plus, plusPattern := probe()
 		p.Data[k] = orig - eps
-		minus := loss()
+		minus, minusPattern := probe()
 		p.Data[k] = orig
 
 		numeric := (plus - minus) / (2 * eps)
 		analytic := float64(grad.Data[k])
-		largest = max(largest, math.Abs(analytic))
 
-		if !closeEnough(analytic, numeric, absTol, relTol) {
-			t.Errorf("%s[%d]: backprop gradient %.6f, numerical %.6f", name, k, analytic, numeric)
+		if closeEnough(analytic, numeric, absTol, relTol) {
+			if math.Abs(analytic) > 1e-6 {
+				st.nonzero++
+			}
+			continue
 		}
+		if !slices.Equal(plusPattern, basePattern) || !slices.Equal(minusPattern, basePattern) {
+			st.excused++
+			continue
+		}
+		t.Errorf("%s[%d]: backprop gradient %.6f, numerical %.6f", name, k, analytic, numeric)
 	}
-
-	// A network whose gradients are all zero (for example, every ReLU dead) would pass the
-	// comparison without testing anything.
-	if largest < 1e-6 {
-		t.Errorf("%s: all gradients are ~0, so the check proves nothing; change the seed or inputs", name)
-	}
+	return st
 }

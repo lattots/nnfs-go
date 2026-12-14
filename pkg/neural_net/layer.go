@@ -52,7 +52,7 @@ func newLayer(weights, biases *mat.Mat[float32], act Activation) (*layer, error)
 }
 
 func newRandomLayer(config *LayerConfig, r *rand.Rand) (*layer, error) {
-	weights, err := randomMatrix(config.InputSize, config.NeuronCount, config.InitType, r.Int())
+	weights, err := randomMatrix(config.InputSize, config.NeuronCount, config.InitType, r)
 	if err != nil {
 		return nil, err
 	}
