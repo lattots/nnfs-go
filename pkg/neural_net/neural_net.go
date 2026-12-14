@@ -30,13 +30,12 @@ func NewNet(config Config) (*Net, error) {
 		}
 	}
 	net := &Net{config: config}
-	seed := rand.Int()
-	if seed == 0 { // seed can't be 0
-		seed = 1
+
+	seed := config.Seed
+	if seed == 0 { // 0 for a random seed
+		seed = rand.Int()
 	}
-	if config.Seed != 0 {
-		seed = config.Seed
-	}
+
 	err := net.initRandom(seed)
 	if err != nil {
 		return nil, err
@@ -57,10 +56,6 @@ type Config struct {
 func (n *Net) initRandom(seed int) error {
 	if n.config.LayerConfigs[0].InputSize == 0 {
 		return fmt.Errorf("input size of first layer can't be zero")
-	}
-
-	if seed == 0 {
-		return fmt.Errorf("random seed can't be 0")
 	}
 
 	// Single random source for all layers.
