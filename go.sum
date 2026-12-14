@@ -10,3 +10,5 @@ github.com/lattots/gonum v0.0.0-20261112145831-25d1e0963dbf h1:Z+/Gpmx7KEfxLaCgY
 github.com/lattots/gonum v0.0.0-20261112145831-25d1e0963dbf/go.mod h1:P3fLiSSY8kCj+GOmuzFl8lnGKvP0zXSVSKBcjJadWec=
 github.com/lattots/gonum v0.0.0-20261112153405-4e89a509d2ab h1:6J3DwA/S58wcUVWylGNMlAA6cc6mKGeACCsObxWfJc0=
 github.com/lattots/gonum v0.0.0-20261112153405-4e89a509d2ab/go.mod h1:P3fLiSSY8kCj+GOmuzFl8lnGKvP0zXSVSKBcjJadWec=
+github.com/lattots/gonum v0.0.0-20261214141429-61244d3c893f h1:/inCOB+Ji2+QQtbPUB//lPZEJHZuDr9ZbPcuW+akuR0=
+github.com/lattots/gonum v0.0.0-20261214141429-61244d3c893f/go.mod h1:P3fLiSSY8kCj+GOmuzFl8lnGKvP0zXSVSKBcjJadWec=

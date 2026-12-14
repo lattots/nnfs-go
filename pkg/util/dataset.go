@@ -59,7 +59,7 @@ func NewLoader(ds *Dataset, batchSize int, shuffle bool) *DataLoader {
 	numSamples := ds.Inputs.M
 	indices := make([]int, numSamples)
 	for i := range indices {
-		indices[i] = i
+		indices[i] = i + 1 // Indices in gonum are 1-based
 	}
 
 	return &DataLoader{
