@@ -34,6 +34,7 @@ func main() {
 	outputLayerConfig := &neuralnet.LayerConfig{NeuronCount: 10, Activation: neuralnet.SoftmaxActivation{}, InitType: neuralnet.He}
 
 	nnConfig := neuralnet.Config{
+		PrintStatus:  true,
 		NumEpochs:    4,
 		LearningRate: 0.1,
 		Loss:         neuralnet.CrossEntropy{},

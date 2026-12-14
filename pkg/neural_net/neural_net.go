@@ -44,6 +44,7 @@ func NewNet(config Config) (*Net, error) {
 }
 
 type Config struct {
+	PrintStatus  bool
 	NumEpochs    int
 	LearningRate float32
 	Loss         Loss
@@ -106,7 +107,9 @@ func (n *Net) Train(loader *util.DataLoader) error {
 			}
 		}
 
-		fmt.Printf("Epoch: %d, Avg Loss: %.4f\n", epoch, totalLoss/float32(loader.NumBatches()))
+		if n.config.PrintStatus {
+			fmt.Printf("Epoch: %d, Avg Loss: %.4f\n", epoch, totalLoss/float32(loader.NumBatches()))
+		}
 	}
 	return nil
 }
