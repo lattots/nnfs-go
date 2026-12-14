@@ -28,15 +28,15 @@ func main() {
 	trainLoader := util.NewLoader(trainSet, 32, true)
 	testLoader := util.NewLoader(testSet, 32, false)
 
-	inputLayerConfig := &neuralnet.LayerConfig{InputSize: trainSet.Inputs.N, NeuronCount: 128, ActivationType: neuralnet.ReLU, InitType: neuralnet.He}
-	firstHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 64, ActivationType: neuralnet.ReLU, InitType: neuralnet.He}
-	secondHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 32, ActivationType: neuralnet.ReLU, InitType: neuralnet.He}
-	outputLayerConfig := &neuralnet.LayerConfig{NeuronCount: 10, ActivationType: neuralnet.Softmax, InitType: neuralnet.He}
+	inputLayerConfig := &neuralnet.LayerConfig{InputSize: trainSet.Inputs.N, NeuronCount: 128, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
+	firstHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 64, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
+	secondHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 32, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
+	outputLayerConfig := &neuralnet.LayerConfig{NeuronCount: 10, Activation: neuralnet.SoftmaxActivation{}, InitType: neuralnet.He}
 
 	nnConfig := neuralnet.Config{
 		NumEpochs:    4,
 		LearningRate: 0.1,
-		LossFunction: neuralnet.CrossEntropy,
+		Loss:         neuralnet.CrossEntropy{},
 		LayerConfigs: []*neuralnet.LayerConfig{
 			inputLayerConfig,
 			firstHiddenConfig,

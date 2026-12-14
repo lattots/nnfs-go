@@ -58,7 +58,3 @@ const (
 	Xavier InitializationType = iota
 	He
 )
-
-func addBias(m, b *mat.Mat[float32]) *mat.Mat[float32] {
-	return mat.AddRowVector(m, b)
-}

@@ -7,33 +7,30 @@ import (
 	"github.com/lattots/gonum/mat"
 )
 
+type LayerConfig struct {
+	InputSize   int
+	NeuronCount int
+	Activation  Activation
+	InitType    InitializationType
+}
+
 type layer struct {
-	weights        *mat.Mat[float32]
-	biases         *mat.Mat[float32]
-	activationType activationFunctionType
+	weights    *mat.Mat[float32]
+	biases     *mat.Mat[float32]
+	activation Activation
 }
 
-func (l *layer) forward(input *mat.Mat[float32]) (*mat.Mat[float32], error) {
-	layerInput, err := mat.Dot(input, l.weights)
+func (l *layer) forward(input *mat.Mat[float32]) (z, a *mat.Mat[float32], err error) {
+	z, err = mat.Dot(input, l.weights)
 	if err != nil {
-		return nil, fmt.Errorf("error calculating layer input: %w", err)
+		return nil, nil, fmt.Errorf("multiplying inputs by weights: %w", err)
 	}
-
-	layerBias := addBias(layerInput, l.biases)
-
-	layerActivations, err := mat.Zeros[float32](layerBias.M, layerBias.N)
-	if err != nil {
-		return nil, fmt.Errorf("error creating layer activations matrix: %w", err)
-	}
-
-	activationFunction := getActivationFunc(l.activationType)
-
-	layerActivations = mat.Map(layerBias, activationFunction)
-
-	return layerActivations, nil
+	z = mat.AddRowVector(z, l.biases)
+	a = l.activation.Forward(z)
+	return z, a, nil
 }
 
-func newLayer(weights, biases *mat.Mat[float32], activationType activationFunctionType) (*layer, error) {
+func newLayer(weights, biases *mat.Mat[float32], act Activation) (*layer, error) {
 	if weights == nil || biases == nil {
 		return nil, fmt.Errorf("weights or biases are nil")
 	}
@@ -48,9 +45,9 @@ func newLayer(weights, biases *mat.Mat[float32], activationType activationFuncti
 	}
 
 	return &layer{
-		weights:        weights,
-		biases:         biases,
-		activationType: activationType,
+		weights:    weights,
+		biases:     biases,
+		activation: act,
 	}, nil
 }
 
@@ -63,35 +60,5 @@ func newRandomLayer(config *LayerConfig, r *rand.Rand) (*layer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newLayer(weights, biases, config.ActivationType)
-}
-
-type LayerConfig struct {
-	InputSize      int
-	NeuronCount    int
-	ActivationType activationFunctionType
-	InitType       InitializationType
-}
-
-// forwardPreActivation calculates the weighted sum plus bias (z = input * weights + bias).
-func (l *layer) forwardPreActivation(input *mat.Mat[float32]) (*mat.Mat[float32], error) {
-	// z = input * weights
-	z, err := mat.Dot(input, l.weights)
-	if err != nil {
-		return nil, fmt.Errorf("error multiplying input by weights: %w", err)
-	}
-
-	// z = z + bias
-	// The addBias function broadcasts the bias vector to each row of the matrix z.
-	z = addBias(z, l.biases)
-
-	return z, nil
-}
-
-func (l *layer) forwardActivation(z *mat.Mat[float32]) (*mat.Mat[float32], error) {
-	activationFunction := getActivationFunc(l.activationType)
-
-	a := mat.Map(z, activationFunction)
-
-	return a, nil
+	return newLayer(weights, biases, config.Activation)
 }

@@ -117,6 +117,11 @@ func ToOneHot(labels []float32, numClasses int) (*mat.Mat[float32], error) {
 func NormalizeMatrix(m *mat.Mat[float32]) (*mat.Mat[float32], error) {
 	largestAbs := max(float32(math.Abs(float64(mat.Min(m)))), mat.Max(m))
 
+	// If all values are 0, return the input as is to avoid dividing by zero.
+	if largestAbs == 0 {
+		return mat.Scale(m, 1), nil // Create copy of input matrix
+	}
+
 	res := mat.Scale(m, 1/largestAbs)
 
 	return res, nil
