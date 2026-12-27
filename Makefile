@@ -1,4 +1,4 @@
-.PHONY: run test
+.PHONY: run run-py test
 
 run:
 	@go run ./cmd/main.go
@@ -6,3 +6,6 @@ run:
 test:
 	go vet ./...
 	go test ./...
+
+run-py:
+	@cd py && uv run main.py

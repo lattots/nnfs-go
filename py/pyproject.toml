@@ -1,0 +1,17 @@
+[project]
+name = "nnfs-py"
+version = "0.1.0"
+description = "PyTorch reference implementation of the nnfs_go MNIST training script, for speed comparison"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.5.5",
+    "torch>=2.16.0",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
