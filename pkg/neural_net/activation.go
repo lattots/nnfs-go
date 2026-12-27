@@ -41,29 +41,36 @@ func softmaxInto(dst, x []float32) {
 }
 
 func (SoftmaxActivation) Forward(z *mat.Mat[float32]) *mat.Mat[float32] {
-	data := make([]float32, z.M*z.N)
-	for i := range z.M {
-		src := z.Data[i*z.Stride : i*z.Stride+z.N]
-		softmaxInto(data[i*z.N:(i+1)*z.N], src)
+	zM, zN := z.Dims()
+	zData, zStride := z.RawData()
+	res := mat.Zeros[float32](zM, zN)
+	data, _ := res.RawData() // compact: stride == zN
+	for i := range zM {
+		src := zData[i*zStride : i*zStride+zN]
+		softmaxInto(data[i*zN:(i+1)*zN], src)
 	}
-	return &mat.Mat[float32]{M: z.M, N: z.N, Stride: z.N, Data: data}
+	return res
 }
 
 func (SoftmaxActivation) Backward(_, a, dA *mat.Mat[float32]) *mat.Mat[float32] {
-	dZ := make([]float32, a.M*a.N)
-	for i := range a.M {
-		ar := a.Data[i*a.Stride : i*a.Stride+a.N]
-		dr := dA.Data[i*dA.Stride : i*dA.Stride+a.N]
+	aM, aN := a.Dims()
+	aData, aStride := a.RawData()
+	dAData, dAStride := dA.RawData()
+	res := mat.Zeros[float32](aM, aN)
+	dZ, _ := res.RawData() // compact: stride == aN
+	for i := range aM {
+		ar := aData[i*aStride : i*aStride+aN]
+		dr := dAData[i*dAStride : i*dAStride+aN]
 		var s float32
 		for j := range ar {
 			s += dr[j] * ar[j]
 		}
-		out := dZ[i*a.N : (i+1)*a.N]
+		out := dZ[i*aN : (i+1)*aN]
 		for j := range ar {
 			out[j] = ar[j] * (dr[j] - s)
 		}
 	}
-	return &mat.Mat[float32]{M: a.M, N: a.N, Stride: a.N, Data: dZ}
+	return res
 }
 
 type (
@@ -76,11 +83,7 @@ func (ReLUActivation) Forward(z *mat.Mat[float32]) *mat.Mat[float32] {
 }
 
 func (ReLUActivation) Backward(z, _, dA *mat.Mat[float32]) *mat.Mat[float32] {
-	dZ, err := mat.Mul(dA, mat.Map(z, reLUPrime))
-	if err != nil {
-		panic(err)
-	}
-	return dZ
+	return mat.MulElem(dA, mat.Map(z, reLUPrime))
 }
 
 func (SigmoidActivation) Forward(z *mat.Mat[float32]) *mat.Mat[float32] {
@@ -88,11 +91,7 @@ func (SigmoidActivation) Forward(z *mat.Mat[float32]) *mat.Mat[float32] {
 }
 
 func (SigmoidActivation) Backward(_, a, dA *mat.Mat[float32]) *mat.Mat[float32] {
-	dZ, err := mat.Mul(dA, mat.Map(a, func(v float32) float32 { return v * (1 - v) }))
-	if err != nil {
-		panic(err)
-	}
-	return dZ
+	return mat.MulElem(dA, mat.Map(a, func(v float32) float32 { return v * (1 - v) }))
 }
 
 func sigmoid(x float32) float32 {

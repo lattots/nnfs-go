@@ -89,10 +89,7 @@ func (n *Net) Train(loader *util.DataLoader) error {
 		for loader.HasNext() {
 			xBatch, yBatch := loader.NextBatch()
 
-			zs, activations, err := n.forward(xBatch)
-			if err != nil {
-				return fmt.Errorf("forward pass: %w", err)
-			}
+			zs, activations := n.forward(xBatch)
 
 			out := activations[len(activations)-1]
 
@@ -114,19 +111,16 @@ func (n *Net) Train(loader *util.DataLoader) error {
 	return nil
 }
 
-func (n *Net) forward(x *mat.Mat[float32]) (zs, as []*mat.Mat[float32], err error) {
+func (n *Net) forward(x *mat.Mat[float32]) (zs, as []*mat.Mat[float32]) {
 	as = []*mat.Mat[float32]{x} // as[i] is layer i's input, as[i+1] its output
 
 	for i, layer := range n.layers {
-		z, a, err := layer.forward(as[i])
-		if err != nil {
-			return nil, nil, fmt.Errorf("forward for layer %d: %w", i, err)
-		}
+		z, a := layer.forward(as[i])
 		zs = append(zs, z)
 		as = append(as, a)
 	}
 
-	return zs, as, nil
+	return zs, as
 }
 
 func (n *Net) backward(y *mat.Mat[float32], zs, as []*mat.Mat[float32]) error {
@@ -139,7 +133,8 @@ func (n *Net) backward(y *mat.Mat[float32], zs, as []*mat.Mat[float32]) error {
 		return fmt.Errorf("loss gradient: %w", err)
 	}
 
-	step := n.config.LearningRate / float32(as[0].M) // Divide LR by batch size
+	batchSize, _ := as[0].Dims()
+	step := n.config.LearningRate / float32(batchSize) // Divide LR by batch size
 
 	for i := last; i >= 0; i-- {
 		l := n.layers[i]
@@ -148,30 +143,21 @@ func (n *Net) backward(y *mat.Mat[float32], zs, as []*mat.Mat[float32]) error {
 
 		// Calculate new gradient for next iteration
 		if i > 0 {
-			dA, err = mat.Dot(dZ, mat.T(l.weights))
-			if err != nil {
-				return fmt.Errorf("layer %d: propagating gradient: %w", i, err)
-			}
+			dA = mat.Mul(dZ, mat.Transpose(l.weights))
 		}
 
 		// Update layer parameters
-		wGradient, err := mat.Dot(mat.T(as[i]), dZ)
-		if err != nil {
-			return fmt.Errorf("layer %d: weight gradient: %w", i, err)
-		}
-		l.weights = mat.Subtract(l.weights, mat.Scale(wGradient, step))
-		l.biases = mat.Subtract(l.biases, mat.Scale(mat.SumRows(dZ), step))
+		wGradient := mat.Mul(mat.Transpose(as[i]), dZ)
+		l.weights = mat.Sub(l.weights, mat.Scale(wGradient, step))
+		l.biases = mat.Sub(l.biases, mat.Scale(mat.SumRows(dZ), step))
 	}
 
 	return nil
 }
 
-func (n *Net) Predict(x *mat.Mat[float32]) (*mat.Mat[float32], error) {
-	_, as, err := n.forward(x)
-	if err != nil {
-		return nil, fmt.Errorf("forward neural net: %w", err)
-	}
-	return as[len(as)-1], nil
+func (n *Net) Predict(x *mat.Mat[float32]) *mat.Mat[float32] {
+	_, as := n.forward(x)
+	return as[len(as)-1]
 }
 
 // Evaluate returns an accuracy score by running batch predictions through the provided DataLoader.
@@ -184,31 +170,30 @@ func (n *Net) Evaluate(loader *util.DataLoader) (float32, error) {
 	for loader.HasNext() {
 		xBatch, yBatch := loader.NextBatch()
 
-		outputBatch, err := n.Predict(xBatch)
-		if err != nil {
-			return 0, fmt.Errorf("error making prediction: %w", err)
-		}
+		outputBatch := n.Predict(xBatch)
 
-		batchSize := xBatch.M
-		numClasses := yBatch.N
+		batchSize, _ := xBatch.Dims()
+		_, numClasses := yBatch.Dims()
+		outputData, _ := outputBatch.RawData()
+		yData, _ := yBatch.RawData()
 
 		for i := range batchSize {
 			// Find argmax for predicted probabilities
 			predIdx := 0
-			maxPredVal := outputBatch.Data[i*numClasses]
+			maxPredVal := outputData[i*numClasses]
 
 			// Find argmax for target one-hot vector
 			targetIdx := 0
-			maxTargetVal := yBatch.Data[i*numClasses]
+			maxTargetVal := yData[i*numClasses]
 
 			for j := 1; j < numClasses; j++ {
-				pVal := outputBatch.Data[i*numClasses+j]
+				pVal := outputData[i*numClasses+j]
 				if pVal > maxPredVal {
 					maxPredVal = pVal
 					predIdx = j
 				}
 
-				tVal := yBatch.Data[i*numClasses+j]
+				tVal := yData[i*numClasses+j]
 				if tVal > maxTargetVal {
 					maxTargetVal = tVal
 					targetIdx = j

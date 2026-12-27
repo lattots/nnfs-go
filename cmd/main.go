@@ -28,7 +28,8 @@ func main() {
 	trainLoader := util.NewLoader(trainSet, 32, true)
 	testLoader := util.NewLoader(testSet, 32, false)
 
-	inputLayerConfig := &neuralnet.LayerConfig{InputSize: trainSet.Inputs.N, NeuronCount: 128, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
+	_, inputSize := trainSet.Inputs.Dims()
+	inputLayerConfig := &neuralnet.LayerConfig{InputSize: inputSize, NeuronCount: 128, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
 	firstHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 64, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
 	secondHiddenConfig := &neuralnet.LayerConfig{NeuronCount: 32, Activation: neuralnet.ReLUActivation{}, InitType: neuralnet.He}
 	outputLayerConfig := &neuralnet.LayerConfig{NeuronCount: 10, Activation: neuralnet.SoftmaxActivation{}, InitType: neuralnet.He}

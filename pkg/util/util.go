@@ -92,10 +92,8 @@ func ToOneHot(labels []float32, numClasses int) (*mat.Mat[float32], error) {
 		return nil, fmt.Errorf("numClasses must be positive, got %d", numClasses)
 	}
 
-	labelMatrix, err := mat.Zeros[float32](len(labels), numClasses)
-	if err != nil {
-		return nil, fmt.Errorf("failed to allocate label matrix: %w", err)
-	}
+	labelMatrix := mat.Zeros[float32](len(labels), numClasses)
+	labelData, _ := labelMatrix.RawData()
 
 	for i, v := range labels {
 		classIdx := int(v)
@@ -107,7 +105,7 @@ func ToOneHot(labels []float32, numClasses int) (*mat.Mat[float32], error) {
 			return nil, fmt.Errorf("label at index %d (%d) out of bounds [0, %d)", i, classIdx, numClasses)
 		}
 
-		labelMatrix.Data[i*numClasses+classIdx] = 1.0
+		labelData[i*numClasses+classIdx] = 1.0
 	}
 
 	return labelMatrix, nil

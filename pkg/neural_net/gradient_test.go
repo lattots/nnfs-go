@@ -139,17 +139,14 @@ func analyticGradients(t *testing.T, n *Net, x, y *mat.Mat[float32]) (wGrads, bG
 		oldW[i], oldB[i] = l.weights, l.biases
 	}
 
-	zs, as, err := n.forward(x)
-	if err != nil {
-		t.Fatal(err)
-	}
+	zs, as := n.forward(x)
 	if err := n.backward(y, zs, as); err != nil {
 		t.Fatal(err)
 	}
 
 	for i, l := range n.layers {
-		wGrads = append(wGrads, mat.Subtract(oldW[i], l.weights))
-		bGrads = append(bGrads, mat.Subtract(oldB[i], l.biases))
+		wGrads = append(wGrads, mat.Sub(oldW[i], l.weights))
+		bGrads = append(bGrads, mat.Sub(oldB[i], l.biases))
 		l.weights, l.biases = oldW[i], oldB[i]
 	}
 	return wGrads, bGrads
@@ -158,10 +155,7 @@ func analyticGradients(t *testing.T, n *Net, x, y *mat.Mat[float32]) (wGrads, bG
 // lossAt runs a forward pass and returns the batch-mean loss.
 func lossAt(t *testing.T, n *Net, x, y *mat.Mat[float32]) float64 {
 	t.Helper()
-	_, as, err := n.forward(x)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, as := n.forward(x)
 	v, err := n.config.Loss.Value(as[len(as)-1], y)
 	if err != nil {
 		t.Fatal(err)
@@ -174,10 +168,7 @@ func lossAt(t *testing.T, n *Net, x, y *mat.Mat[float32]) float64 {
 // If a nudge changes the pattern, the nudge crossed ReLU's kink at 0.
 func probeNet(t *testing.T, n *Net, x, y *mat.Mat[float32]) (float64, []bool) {
 	t.Helper()
-	zs, as, err := n.forward(x)
-	if err != nil {
-		t.Fatal(err)
-	}
+	zs, as := n.forward(x)
 	v, err := n.config.Loss.Value(as[len(as)-1], y)
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +178,7 @@ func probeNet(t *testing.T, n *Net, x, y *mat.Mat[float32]) (float64, []bool) {
 		if _, ok := l.activation.(ReLUActivation); !ok {
 			continue
 		}
-		for _, z := range zs[i].Data {
+		for _, z := range raw(zs[i]) {
 			pattern = append(pattern, z > 0)
 		}
 	}
@@ -228,17 +219,17 @@ func checkParams(t *testing.T, name string, p, grad *mat.Mat[float32], probe fun
 
 	_, basePattern := probe()
 
-	st := checkStats{total: len(p.Data)}
-	for k := range p.Data {
-		orig := p.Data[k]
-		p.Data[k] = orig + eps
+	st := checkStats{total: len(raw(p))}
+	for k := range raw(p) {
+		orig := raw(p)[k]
+		raw(p)[k] = orig + eps
 		plus, plusPattern := probe()
-		p.Data[k] = orig - eps
+		raw(p)[k] = orig - eps
 		minus, minusPattern := probe()
-		p.Data[k] = orig
+		raw(p)[k] = orig
 
 		numeric := (plus - minus) / (2 * eps)
-		analytic := float64(grad.Data[k])
+		analytic := float64(raw(grad)[k])
 
 		if closeEnough(analytic, numeric, absTol, relTol) {
 			if math.Abs(analytic) > 1e-6 {

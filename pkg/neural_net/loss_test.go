@@ -42,17 +42,17 @@ func TestCrossEntropyGradientMatchesValue(t *testing.T) {
 	}
 
 	const eps = 1e-3
-	for k := range a.Data {
-		orig := a.Data[k]
-		a.Data[k] = orig + eps
+	for k := range raw(a) {
+		orig := raw(a)[k]
+		raw(a)[k] = orig + eps
 		plus, _ := CrossEntropy{}.Value(a, y)
-		a.Data[k] = orig - eps
+		raw(a)[k] = orig - eps
 		minus, _ := CrossEntropy{}.Value(a, y)
-		a.Data[k] = orig
+		raw(a)[k] = orig
 
 		want := float64(plus-minus) / (2 * eps) * batch
-		if !closeEnough(float64(grad.Data[k]), want, 1e-2, 1e-2) {
-			t.Errorf("Gradient[%d] = %v, numerical (×batch) %v", k, grad.Data[k], want)
+		if !closeEnough(float64(raw(grad)[k]), want, 1e-2, 1e-2) {
+			t.Errorf("Gradient[%d] = %v, numerical (×batch) %v", k, raw(grad)[k], want)
 		}
 	}
 }
@@ -75,7 +75,7 @@ func TestCrossEntropyClampsZeroProbability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, x := range g.Data {
+	for i, x := range raw(g) {
 		if math.IsInf(float64(x), 0) || math.IsNaN(float64(x)) {
 			t.Errorf("Gradient[%d] = %v, want finite", i, x)
 		}

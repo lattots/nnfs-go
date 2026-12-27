@@ -56,7 +56,7 @@ type DataLoader struct {
 }
 
 func NewLoader(ds *Dataset, batchSize int, shuffle bool) *DataLoader {
-	numSamples := ds.Inputs.M
+	numSamples, _ := ds.Inputs.Dims()
 	indices := make([]int, numSamples)
 	for i := range indices {
 		indices[i] = i + 1 // Indices in gonum are 1-based

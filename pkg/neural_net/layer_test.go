@@ -24,14 +24,16 @@ func TestNewRandomLayer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if l.weights.M != inputSize {
-		t.Fatalf("invalid number of weights per neuron: %d != %d\nweights matrix:\n%s", l.weights.M, inputSize, l.weights.String())
+	wM, wN := l.weights.Dims()
+	_, bN := l.biases.Dims()
+	if wM != inputSize {
+		t.Fatalf("invalid number of weights per neuron: %d != %d\nweights matrix:\n%s", wM, inputSize, l.weights.String())
 	}
-	if l.weights.N != neuronCount {
-		t.Fatalf("invalid number of neurons in weights: %d != %d\nweights matrix:\n%s", l.weights.N, neuronCount, l.weights.String())
+	if wN != neuronCount {
+		t.Fatalf("invalid number of neurons in weights: %d != %d\nweights matrix:\n%s", wN, neuronCount, l.weights.String())
 	}
-	if l.biases.N != neuronCount {
-		t.Fatalf("invalid number of biases: %d != %d\nbiases matrix:\n%s", l.biases.N, neuronCount, l.biases.String())
+	if bN != neuronCount {
+		t.Fatalf("invalid number of biases: %d != %d\nbiases matrix:\n%s", bN, neuronCount, l.biases.String())
 	}
 }
 
@@ -58,14 +60,13 @@ func TestSigmoidPass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	z, a, err := l.forward(input)
-	if err != nil {
-		t.Fatal("failed to do sigmoid forward pass:", err)
-	}
+	z, a := l.forward(input)
 	if z == nil || a == nil {
 		t.Fatal("forward pass returned nil z or a")
 	}
-	if z.M != 1 || z.N != neuronCount || a.M != 1 || a.N != neuronCount {
-		t.Fatalf("unexpected output shapes: z %dx%d, a %dx%d, want 1x%d", z.M, z.N, a.M, a.N, neuronCount)
+	zM, zN := z.Dims()
+	aM, aN := a.Dims()
+	if zM != 1 || zN != neuronCount || aM != 1 || aN != neuronCount {
+		t.Fatalf("unexpected output shapes: z %dx%d, a %dx%d, want 1x%d", zM, zN, aM, aN, neuronCount)
 	}
 }

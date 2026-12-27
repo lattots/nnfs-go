@@ -25,9 +25,9 @@ func TestActivationBackward(t *testing.T) {
 			r := rand.New(rand.NewSource(1))
 			z := randMat(r, 3, 4, -2, 2)
 			// Keep z away from ReLU's kink at 0, where the derivative is undefined.
-			for i, v := range z.Data {
+			for i, v := range raw(z) {
 				if math.Abs(float64(v)) < 0.1 {
-					z.Data[i] = 0.5
+					raw(z)[i] = 0.5
 				}
 			}
 			dA := randMat(r, 3, 4, -1, 1)
@@ -36,20 +36,20 @@ func TestActivationBackward(t *testing.T) {
 
 			// Numerically, dL/dz_k = Σ_j dA_j · ∂a_j/∂z_k. Nudge z_k and see how every a_j moves.
 			const eps = 1e-2
-			for k := range z.Data {
-				orig := z.Data[k]
-				z.Data[k] = orig + eps
+			for k := range raw(z) {
+				orig := raw(z)[k]
+				raw(z)[k] = orig + eps
 				plus := tc.act.Forward(z)
-				z.Data[k] = orig - eps
+				raw(z)[k] = orig - eps
 				minus := tc.act.Forward(z)
-				z.Data[k] = orig
+				raw(z)[k] = orig
 
 				var want float64
-				for j := range dA.Data {
-					want += float64(dA.Data[j]) * float64(plus.Data[j]-minus.Data[j]) / (2 * eps)
+				for j := range raw(dA) {
+					want += float64(raw(dA)[j]) * float64(raw(plus)[j]-raw(minus)[j]) / (2 * eps)
 				}
-				if !closeEnough(float64(got.Data[k]), want, 1e-3, 1e-2) {
-					t.Errorf("dZ[%d] = %.6f, numerical %.6f", k, got.Data[k], want)
+				if !closeEnough(float64(raw(got)[k]), want, 1e-3, 1e-2) {
+					t.Errorf("dZ[%d] = %.6f, numerical %.6f", k, raw(got)[k], want)
 				}
 			}
 		})
@@ -64,19 +64,20 @@ func TestSoftmaxForward(t *testing.T) {
 	})
 	a := SoftmaxActivation{}.Forward(z)
 
+	aM, aN := a.Dims()
 	want := [][]float32{{0.25, 0.75}, {0.5, 0.5}}
 	for i, row := range want {
 		for j, w := range row {
-			if got := a.Data[i*a.N+j]; !closeEnough(float64(got), float64(w), 1e-6, 0) {
+			if got := raw(a)[i*aN+j]; !closeEnough(float64(got), float64(w), 1e-6, 0) {
 				t.Errorf("a[%d][%d] = %v, want %v", i, j, got, w)
 			}
 		}
 	}
 
-	for i := range a.M {
+	for i := range aM {
 		var sum float64
-		for j := range a.N {
-			v := a.Data[i*a.N+j]
+		for j := range aN {
+			v := raw(a)[i*aN+j]
 			if math.IsNaN(float64(v)) || v < 0 || v > 1 {
 				t.Fatalf("row %d: value %v is not a probability", i, v)
 			}
@@ -101,12 +102,13 @@ func TestSoftmaxForwardStrideView(t *testing.T) {
 	got := SoftmaxActivation{}.Forward(view)
 	want := SoftmaxActivation{}.Forward(compact)
 
-	if got.Stride != got.N {
-		t.Errorf("result Stride = %d, want %d (compact)", got.Stride, got.N)
+	_, gotN := got.Dims()
+	if _, gotStride := got.RawData(); gotStride != gotN {
+		t.Errorf("result Stride = %d, want %d (compact)", gotStride, gotN)
 	}
-	for i := range want.Data {
-		if !closeEnough(float64(got.Data[i]), float64(want.Data[i]), 1e-7, 0) {
-			t.Errorf("element %d = %v, want %v", i, got.Data[i], want.Data[i])
+	for i := range raw(want) {
+		if !closeEnough(float64(raw(got)[i]), float64(raw(want)[i]), 1e-7, 0) {
+			t.Errorf("element %d = %v, want %v", i, raw(got)[i], raw(want)[i])
 		}
 	}
 }
@@ -124,11 +126,11 @@ func TestSoftmaxCrossEntropyIsAMinusY(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := SoftmaxActivation{}.Backward(nil, a, dA)
-	want := mat.Subtract(a, y)
+	want := mat.Sub(a, y)
 
-	for i := range want.Data {
-		if !closeEnough(float64(got.Data[i]), float64(want.Data[i]), 1e-5, 1e-4) {
-			t.Errorf("element %d = %v, want a−y = %v", i, got.Data[i], want.Data[i])
+	for i := range raw(want) {
+		if !closeEnough(float64(raw(got)[i]), float64(raw(want)[i]), 1e-5, 1e-4) {
+			t.Errorf("element %d = %v, want a−y = %v", i, raw(got)[i], raw(want)[i])
 		}
 	}
 }
@@ -138,22 +140,22 @@ func TestElementwiseForward(t *testing.T) {
 
 	relu := ReLUActivation{}.Forward(z)
 	for i, w := range []float32{0, 0, 3} {
-		if relu.Data[i] != w {
-			t.Errorf("relu(%v) = %v, want %v", z.Data[i], relu.Data[i], w)
+		if raw(relu)[i] != w {
+			t.Errorf("relu(%v) = %v, want %v", raw(z)[i], raw(relu)[i], w)
 		}
 	}
 
 	sig := SigmoidActivation{}.Forward(z)
-	for i, v := range z.Data {
+	for i, v := range raw(z) {
 		w := 1 / (1 + math.Exp(-float64(v)))
-		if !closeEnough(float64(sig.Data[i]), w, 1e-7, 0) {
-			t.Errorf("sigmoid(%v) = %v, want %v", v, sig.Data[i], w)
+		if !closeEnough(float64(raw(sig)[i]), w, 1e-7, 0) {
+			t.Errorf("sigmoid(%v) = %v, want %v", v, raw(sig)[i], w)
 		}
 	}
 
 	// Extreme inputs must saturate, not produce NaN.
 	ext := SigmoidActivation{}.Forward(newMat(t, [][]float32{{-1000, 1000}}))
-	if ext.Data[0] != 0 || ext.Data[1] != 1 {
-		t.Errorf("sigmoid(±1000) = %v, want [0 1]", ext.Data)
+	if raw(ext)[0] != 0 || raw(ext)[1] != 1 {
+		t.Errorf("sigmoid(±1000) = %v, want [0 1]", raw(ext))
 	}
 }

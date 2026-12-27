@@ -75,8 +75,8 @@ func TestNewNetSameSeedSameWeights(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range a.layers {
-		for k := range a.layers[i].weights.Data {
-			if a.layers[i].weights.Data[k] != b.layers[i].weights.Data[k] {
+		for k := range raw(a.layers[i].weights) {
+			if raw(a.layers[i].weights)[k] != raw(b.layers[i].weights)[k] {
 				t.Fatalf("layer %d weight %d differs between two nets with the same seed", i, k)
 			}
 		}
@@ -134,15 +134,14 @@ func TestTrainXOR(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pred, err := net.Predict(x)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range pred.M {
-		p := pred.Data[i*pred.N : (i+1)*pred.N]
-		want := y.Data[i*y.N : (i+1)*y.N]
+	pred := net.Predict(x)
+	predM, predN := pred.Dims()
+	_, yN := y.Dims()
+	for i := range predM {
+		p := raw(pred)[i*predN : (i+1)*predN]
+		want := raw(y)[i*yN : (i+1)*yN]
 		if argmax(p) != argmax(want) {
-			t.Errorf("sample %v: predicted %v, want class %d", x.Data[i*2:i*2+2], p, argmax(want))
+			t.Errorf("sample %v: predicted %v, want class %d", raw(x)[i*2:i*2+2], p, argmax(want))
 		}
 	}
 	if loss := lossAt(t, net, x, y); loss > 0.1 {
@@ -212,7 +211,7 @@ func TestTrainLinearRegression(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w, b := net.layers[0].weights.Data[0], net.layers[0].biases.Data[0]
+	w, b := raw(net.layers[0].weights)[0], raw(net.layers[0].biases)[0]
 	if math.Abs(float64(w-2)) > 1e-3 || math.Abs(float64(b-1)) > 1e-3 {
 		t.Errorf("learned y = %.4fx + %.4f, want y = 2x + 1", w, b)
 	}

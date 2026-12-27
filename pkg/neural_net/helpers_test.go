@@ -22,20 +22,29 @@ func newMat(t testing.TB, rows [][]float32) *mat.Mat[float32] {
 
 // randMat returns an m×n matrix with values drawn uniformly from [lo, hi).
 func randMat(r *rand.Rand, m, n int, lo, hi float32) *mat.Mat[float32] {
-	data := make([]float32, m*n)
+	res := mat.Zeros[float32](m, n)
+	data := raw(res)
 	for i := range data {
 		data[i] = lo + (hi-lo)*r.Float32()
 	}
-	return &mat.Mat[float32]{M: m, N: n, Stride: n, Data: data}
+	return res
 }
 
 // randOneHot returns m one-hot rows with n classes, each class chosen at random.
 func randOneHot(r *rand.Rand, m, n int) *mat.Mat[float32] {
-	data := make([]float32, m*n)
+	res := mat.Zeros[float32](m, n)
+	data := raw(res)
 	for i := range m {
 		data[i*n+r.Intn(n)] = 1
 	}
-	return &mat.Mat[float32]{M: m, N: n, Stride: n, Data: data}
+	return res
+}
+
+// raw returns the slice backing m. It shares data with m, and for a compact
+// matrix (Stride == N) element (i, j), 0-based, is at index i*N + j.
+func raw(m *mat.Mat[float32]) []float32 {
+	data, _ := m.RawData()
+	return data
 }
 
 // closeEnough reports whether got and want agree within an absolute plus a relative tolerance.
@@ -56,16 +65,19 @@ func (testLinear) Backward(_, _, dA *mat.Mat[float32]) *mat.Mat[float32] { retur
 type testMSE struct{}
 
 func (testMSE) Value(a, y *mat.Mat[float32]) (float32, error) {
+	aM, aN := a.Dims()
+	aData, aStride := a.RawData()
+	yData, yStride := y.RawData()
 	var sum float64
-	for i := range a.M {
-		for j := range a.N {
-			d := float64(a.Data[i*a.Stride+j] - y.Data[i*y.Stride+j])
+	for i := range aM {
+		for j := range aN {
+			d := float64(aData[i*aStride+j] - yData[i*yStride+j])
 			sum += 0.5 * d * d
 		}
 	}
-	return float32(sum / float64(a.M)), nil
+	return float32(sum / float64(aM)), nil
 }
 
 func (testMSE) Gradient(a, y *mat.Mat[float32]) (*mat.Mat[float32], error) {
-	return mat.Subtract(a, y), nil
+	return mat.Sub(a, y), nil
 }
